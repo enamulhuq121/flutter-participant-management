@@ -34,11 +34,31 @@ class NameSavePage extends StatefulWidget {
 
 class _NameSavePageState extends State<NameSavePage> {
   final nameController = TextEditingController();
+  String? latestName;
+  bool loading = true;
   bool saving = false;
 
-  // Read the input, validate it, and save it in SQLite.
+  @override
+  void initState() {
+    super.initState();
+    loadLatestName();
+  }
+
+  // Read the last saved row when the app opens.
+  Future<void> loadLatestName() async {
+    try {
+      final name = await widget.store.latestName();
+      if (mounted) setState(() => latestName = name);
+    } catch (_) {
+      if (mounted) showMessage('Could not read the saved name');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  // Save a row, then display the saved value.
   Future<void> saveName() async {
-    if (saving) return;
+    if (loading || saving) return;
     final name = nameController.text.trim();
     if (name.isEmpty) {
       showMessage('Enter the name correctly');
@@ -49,6 +69,7 @@ class _NameSavePageState extends State<NameSavePage> {
     try {
       await widget.store.saveName(name);
       if (!mounted) return;
+      setState(() => latestName = name);
       nameController.clear();
       FocusScope.of(context).unfocus();
       showMessage('Name saved');
@@ -76,14 +97,14 @@ class _NameSavePageState extends State<NameSavePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Name Save App')),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
                 controller: nameController,
-                enabled: !saving,
+                enabled: !loading && !saving,
                 decoration: const InputDecoration(
                   labelText: 'Name',
                   border: OutlineInputBorder(),
@@ -91,8 +112,16 @@ class _NameSavePageState extends State<NameSavePage> {
               ),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: saving ? null : saveName,
+                onPressed: loading || saving ? null : saveName,
                 child: const Text('Save'),
+              ),
+              const SizedBox(height: 24),
+              const Text('Last saved name:'),
+              const SizedBox(height: 8),
+              Text(
+                loading ? 'Loading...' : latestName ?? 'No name saved yet',
+                key: const Key('latestName'),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
             ],
           ),

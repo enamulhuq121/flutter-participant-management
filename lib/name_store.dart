@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 abstract interface class NameStore {
   Future<void> saveName(String name);
+  Future<String?> latestName();
 }
 
 class SqliteNameStore implements NameStore {
@@ -35,5 +36,17 @@ class SqliteNameStore implements NameStore {
     }
     final db = await _open();
     await db.insert('participants', {'name': cleanedName});
+  }
+
+  @override
+  Future<String?> latestName() async {
+    final db = await _open();
+    final rows = await db.query(
+      'participants',
+      columns: ['name'],
+      orderBy: 'id DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['name'] as String;
   }
 }
